@@ -1,0 +1,120 @@
+# Geospatial Hotspot Analysis
+
+The active Streamlit dashboard analyzes the Olist Brazilian e-commerce geolocation
+reference data. It aggregates postal-prefix coordinates, finds dense locations with
+Haversine DBSCAN, and summarizes probabilistic geographic zones with a Gaussian
+Mixture Model (GMM).
+
+> **Scope:** Olist's geolocation file contains postal-location records, not store
+> assignments, delivery orders, or revenue. The dashboard therefore does not report
+> store cannibalization, order volume at risk, or revenue at risk.
+
+## Run the dashboard
+
+```powershell
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+Upload `olist_geolocation_dataset.csv` in the dashboard, or place it at
+`data/olist_geolocation_dataset.csv`. The expected columns are:
+
+- `geolocation_zip_code_prefix`
+- `geolocation_lat`
+- `geolocation_lng`
+- `geolocation_city`
+- `geolocation_state`
+
+The app validates the schema and Brazil coordinate bounds, aggregates duplicate
+ZIP-prefix/state rows while retaining source-row counts as DBSCAN sample weights,
+and offers interactive DBSCAN settings. Its map has toggleable heat, DBSCAN, and
+GMM zone-center layers using OpenStreetMap tiles. Uploaded data is processed in
+memory; it is not saved by the dashboard.
+
+The raw dataset is excluded from Git. The current run used a public Git-LFS
+mirror of Olist's Kaggle v2 geolocation CSV
+([mirror](https://github.com/cognitrilha/datasets/tree/main/olist_dataset));
+the canonical dataset page lists it under the CC BY-NC-SA 4.0 license. Retain
+Olist/Kaggle attribution and follow that license for any redistribution.
+
+## Analysis method
+
+- **DBSCAN:** Haversine distance in kilometers to discover dense postal zones and
+  flag sparse locations as noise.
+- **GMM + EM:** Fits probabilistic zones to global Earth-centered XYZ coordinates
+  (kilometers), avoiding the distortion of using one local UTM projection for all
+  of Brazil. The app compares component counts using BIC/AIC and reports posterior
+  assignment ambiguity.
+- **Map:** Visualizes the postal-location heat density, DBSCAN groups/noise, and
+  GMM zone centers. Dense point layers are sampled for browser performance.
+
+These are exploratory geographic patterns—not road-network service areas. ZIP
+centroids, Gaussian zone shapes, and straight-line distances have limitations.
+
+## Current Olist run
+
+The local run retained 1,000,123 of 1,000,163 source rows, aggregated them into
+19,018 ZIP-prefix/state locations across 27 states, and found 3,826 DBSCAN
+clusters. Noise represented 0.50% of source rows (1,368 unique locations).
+Full-covariance GMM BIC was compared on a reproducible 3,000-location sample
+and selected 15 components—the upper end of the tested 2–15 range. All 14
+candidate fits converged, and the selected model was refit to all valid
+locations. 2.39% met the dashboard's soft-assignment ambiguity rule. Because
+the best model is at the search boundary, test a wider range before treating 15
+as a final optimum.
+
+Generated artifacts:
+
+- `outputs/maps/olist_geolocation_map.html`
+- `outputs/figures/olist_geolocation_density.png`
+- `outputs/figures/olist_gmm_model_selection.png`
+- `outputs/tables/olist_locations_enriched.csv`
+- `outputs/tables/olist_dbscan_clusters.csv`
+- `outputs/tables/olist_gmm_zones.csv`
+- `outputs/tables/olist_gmm_model_selection.csv`
+- `outputs/tables/olist_summary.json`
+
+The input CSV is kept locally and excluded from Git. To reproduce these results,
+download the source dataset from Kaggle and place the geolocation CSV at
+`data/olist_geolocation_dataset.csv`.
+
+## Project layout
+
+```text
+app.py
+data/
+  olist_geolocation_dataset.csv   # provide locally; not bundled
+notebooks/
+  olist_geospatial_hotspots.ipynb  # active Olist analysis
+  geospatial_hotspot_cannibalization.ipynb
+src/
+  dbscan_utils.py
+  india.py
+  metrics.py
+  olist.py
+  viz.py
+outputs/
+  figures/
+  maps/
+  tables/
+requirements.txt
+```
+
+Run `notebooks/olist_geospatial_hotspots.ipynb` top-to-bottom for the narrated
+Olist analysis. `geospatial_hotspot_cannibalization.ipynb` and the synthetic India
+example are retained as earlier project materials. The Olist app does not silently
+substitute synthetic Indian data when its CSV is missing.
+
+## Report outline
+
+1. **Introduction** — geographic density and the Olist data scope.
+2. **Data** — schema, validation, deduplication, and limitations.
+3. **Methods** — Haversine distance, DBSCAN, and GMM/EM.
+4. **Results** — clusters, noise, selected GMM, posterior zones, and map.
+5. **Discussion** — parameter sensitivity and postal-coordinate caveats.
+6. **Conclusion** — geographic findings and data needed for store analysis.
+
+## Dataset
+
+Olist Brazilian E-Commerce Public Dataset:
+<https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce>

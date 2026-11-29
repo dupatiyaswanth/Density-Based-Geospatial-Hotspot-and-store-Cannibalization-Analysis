@@ -1,0 +1,12 @@
+city,state,order_count,dbscan_clusters,noise_orders,noise_pct,fringe_orders,fringe_pct,fringe_revenue,ambiguous_orders,ambiguous_pct,revenue,utm_epsg
+Ahmedabad,Gujarat,1819,6,116,6.38,90,4.95,40567.21,3,0.16,905397.29,EPSG:32643
+Bengaluru,Karnataka,1819,6,112,6.16,97,5.33,45437.33,3,0.16,932863.04,EPSG:32643
+Chennai,Tamil Nadu,1818,6,101,5.56,85,4.68,38663.23,3,0.17,933096.76,EPSG:32644
+Delhi NCR,Delhi,1818,6,103,5.67,87,4.79,38006.85,4,0.22,917967.44,EPSG:32643
+Dehradun,Uttarakhand,1818,6,120,6.6,98,5.39,46254.93,3,0.17,923469.94,EPSG:32644
+Hyderabad,Telangana,1818,6,101,5.56,85,4.68,42565.47,8,0.44,898900.66,EPSG:32644
+Jaipur,Rajasthan,1818,6,106,5.83,91,5.01,37733.68,1,0.06,926398.57,EPSG:32643
+Kolkata,West Bengal,1818,6,99,5.45,75,4.13,30476.74,5,0.28,928519.08,EPSG:32645
+Lucknow,Uttar Pradesh,1818,6,115,6.33,96,5.28,42515.33,3,0.17,927813.78,EPSG:32644
+Mumbai,Maharashtra,1818,6,104,5.72,87,4.79,41087.27,5,0.28,947475.73,EPSG:32643
+Pune,Maharashtra,1818,6,102,5.61,93,5.12,40734.99,5,0.28,899636.91,EPSG:32643

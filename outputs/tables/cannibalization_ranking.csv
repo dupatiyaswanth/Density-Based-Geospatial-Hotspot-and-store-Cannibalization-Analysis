@@ -1,0 +1,16 @@
+store_a,store_a_name,store_b,store_b_name,zone_a,zone_b,inter_store_dist_km,orders_in_both_radii,overlap_order_share_pct,order_volume_at_risk,revenue_at_risk,bhattacharyya_overlap,symmetric_kl,cannibalization_index,recommendation
+DS_01,Koramangala Hub,DS_02,HSR Sector 2 Hub,5,0,2.489,2878,100.0,2884.1,1461868.16,0.4638,3.3066,0.7567,High Cannibalization — Merge or Relocate
+DS_01,Koramangala Hub,DS_03,Indiranagar 100ft Hub,5,1,4.105,931,60.25,1673.9,898443.28,0.3551,4.8548,0.4604,High Cannibalization — Merge or Relocate
+DS_01,Koramangala Hub,DS_05,Jayanagar 4th Block Hub,5,3,4.563,666,40.63,1040.0,509065.46,0.2734,5.7457,0.338,Moderate Overlap — Resize Radius / Rebalance
+DS_02,HSR Sector 2 Hub,DS_04,Bellandur ORR Hub,0,6,5.241,384,32.5,967.4,478620.48,0.2362,6.1621,0.2697,Moderate Overlap — Resize Radius / Rebalance
+DS_01,Koramangala Hub,DS_04,Bellandur ORR Hub,5,6,6.064,105,27.9,775.0,399787.52,0.1257,8.3361,0.1839,Low Overlap — Healthy Separation
+DS_03,Indiranagar 100ft Hub,DS_04,Bellandur ORR Hub,1,6,5.409,177,20.47,623.0,335014.74,0.0842,10.2594,0.1677,Low Overlap — Healthy Separation
+DS_02,HSR Sector 2 Hub,DS_03,Indiranagar 100ft Hub,0,1,5.763,99,27.83,828.5,428126.08,0.0211,16.3234,0.1541,Low Overlap — Healthy Separation
+DS_02,HSR Sector 2 Hub,DS_05,Jayanagar 4th Block Hub,0,3,6.244,23,21.5,550.4,275659.28,0.1023,9.6258,0.1257,Low Overlap — Healthy Separation
+DS_03,Indiranagar 100ft Hub,DS_05,Jayanagar 4th Block Hub,1,3,7.448,0,12.61,322.9,165143.31,0.006,20.7224,0.058,Low Overlap — Healthy Separation
+DS_04,Bellandur ORR Hub,DS_05,Jayanagar 4th Block Hub,6,3,10.627,0,3.03,77.5,40392.18,0.0012,29.0945,0.0139,Low Overlap — Healthy Separation
+DS_05,Jayanagar 4th Block Hub,DS_06,Malleswaram West Hub,3,4,8.585,0,0.55,9.6,4675.55,0.0023,25.5333,0.0029,Low Overlap — Healthy Separation
+DS_01,Koramangala Hub,DS_06,Malleswaram West Hub,5,4,9.749,0,0.6,10.6,5487.27,0.0005,30.8024,0.0028,Low Overlap — Healthy Separation
+DS_03,Indiranagar 100ft Hub,DS_06,Malleswaram West Hub,1,4,8.241,0,0.55,9.6,5089.24,0.0018,25.4531,0.0028,Low Overlap — Healthy Separation
+DS_02,HSR Sector 2 Hub,DS_06,Malleswaram West Hub,0,4,12.234,0,0.38,6.7,3604.59,0.0,50.45,0.0017,Low Overlap — Healthy Separation
+DS_04,Bellandur ORR Hub,DS_06,Malleswaram West Hub,6,4,13.644,0,0.24,4.2,2362.58,0.0,61.7619,0.0011,Low Overlap — Healthy Separation

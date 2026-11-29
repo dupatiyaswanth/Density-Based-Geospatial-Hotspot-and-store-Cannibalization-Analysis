@@ -1,0 +1,12 @@
+{
+  "raw_rows": 1000163,
+  "valid_rows": 1000123,
+  "invalid_rows": 40,
+  "unique_zip_locations": 19018,
+  "state_count": 27,
+  "dbscan_clusters": 3826,
+  "noise_zip_locations": 1368,
+  "noise_record_pct": 0.49613897490608655,
+  "ambiguous_zip_pct": 2.387212114838574,
+  "gmm_components": 15
+}

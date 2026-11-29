@@ -1,0 +1,8 @@
+zone_id,assigned_orders,expected_orders,zone_revenue,avg_delivery_time_min,nearest_store_id,dist_to_nearest_store_km,expansion_candidate
+2,1984,1990.8,1006085.58,29.96,DS_04,7.186,True
+1,2431,2336.4,1402595.62,11.83,DS_03,0.8,False
+0,2920,3037.0,1460273.52,12.4,DS_02,0.638,False
+5,3653,3642.0,1892521.52,11.72,DS_01,0.596,False
+6,2541,2570.2,1233576.14,12.71,DS_04,0.335,False
+4,1751,1751.0,742766.59,11.54,DS_06,0.267,False
+3,2480,2432.5,1113307.57,11.91,DS_05,0.237,False

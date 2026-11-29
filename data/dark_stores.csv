@@ -1,0 +1,7 @@
+store_id,name,lat,lon,service_radius_km
+DS_01,Koramangala Hub,12.9335,77.626,3.2
+DS_02,HSR Sector 2 Hub,12.9165,77.641,3.2
+DS_03,Indiranagar 100ft Hub,12.9685,77.6385,3.0
+DS_04,Bellandur ORR Hub,12.943,77.681,3.5
+DS_05,Jayanagar 4th Block Hub,12.927,77.5845,3.2
+DS_06,Malleswaram West Hub,13.0035,77.5715,3.2
