@@ -117,6 +117,11 @@ src/
   metrics.py
   olist.py
   viz.py
+tests/
+  test_olist.py
+.github/
+  workflows/
+    python-validation.yml
 outputs/
   figures/
   maps/
@@ -131,17 +136,26 @@ substitute synthetic Indian data when its CSV is missing.
 
 ## Validation and testing
 
-There is no formal automated test suite in the current project state. Use these
-checks before committing changes:
+Run the automated validation suite and package consistency check with:
 
 ```powershell
-python -m compileall app.py src
+python -m compileall app.py src tests
 python -m pip check
+python -m unittest discover -s tests -p "test_*.py"
+```
+
+The unit tests cover the Olist CSV schema and core DBSCAN/GMM pipeline on a small
+synthetic frame. GitHub Actions runs the same validation on Windows for pushes and
+pull requests.
+
+Optionally start the dashboard for an interactive smoke test:
+
+```powershell
 streamlit run app.py --server.headless true
 ```
 
-Stop the temporary Streamlit server after confirming that it starts and can display
-the dashboard. When changing the analysis pipeline, also run the relevant notebook
+Stop the temporary server after confirming that it starts and can display the
+dashboard. When changing the analysis pipeline, also run the relevant notebook
 top-to-bottom and review the generated figures and CSV/JSON outputs.
 
 To test data handling without adding a large external dataset, use the synthetic
