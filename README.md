@@ -5,16 +5,39 @@ reference data. It aggregates postal-prefix coordinates, finds dense locations w
 Haversine DBSCAN, and summarizes probabilistic geographic zones with a Gaussian
 Mixture Model (GMM).
 
+The repository also contains a Jupyter notebook and generated analysis artifacts for
+the Olist geolocation workflow and earlier synthetic India examples.
+
 > **Scope:** Olist's geolocation file contains postal-location records, not store
 > assignments, delivery orders, or revenue. The dashboard therefore does not report
 > store cannibalization, order volume at risk, or revenue at risk.
 
 ## Run the dashboard
 
+### Prerequisites
+
+- Python 3.10 or newer
+- PowerShell or another terminal
+- Optional: a virtual environment
+
+### Windows setup
+
 ```powershell
+cd "C:\project\ML PROJECT"
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+```
+
+### Start the app
+
+```powershell
 streamlit run app.py
 ```
+
+Open the local URL printed by Streamlit. The dashboard can upload a CSV directly or
+read `data/olist_geolocation_dataset.csv` when it is available locally.
 
 Upload `olist_geolocation_dataset.csv` in the dashboard, or place it at
 `data/olist_geolocation_dataset.csv`. The expected columns are:
@@ -81,13 +104,14 @@ download the source dataset from Kaggle and place the geolocation CSV at
 ## Project layout
 
 ```text
-app.py
+app.py                    # Streamlit dashboard
 data/
   olist_geolocation_dataset.csv   # provide locally; not bundled
 notebooks/
   olist_geospatial_hotspots.ipynb  # active Olist analysis
   geospatial_hotspot_cannibalization.ipynb
 src/
+  data.py
   dbscan_utils.py
   india.py
   metrics.py
@@ -104,6 +128,25 @@ Run `notebooks/olist_geospatial_hotspots.ipynb` top-to-bottom for the narrated
 Olist analysis. `geospatial_hotspot_cannibalization.ipynb` and the synthetic India
 example are retained as earlier project materials. The Olist app does not silently
 substitute synthetic Indian data when its CSV is missing.
+
+## Validation and testing
+
+There is no formal automated test suite in the current project state. Use these
+checks before committing changes:
+
+```powershell
+python -m compileall app.py src
+python -m pip check
+streamlit run app.py --server.headless true
+```
+
+Stop the temporary Streamlit server after confirming that it starts and can display
+the dashboard. When changing the analysis pipeline, also run the relevant notebook
+top-to-bottom and review the generated figures and CSV/JSON outputs.
+
+To test data handling without adding a large external dataset, use the synthetic
+CSV files in `data/`; the Olist dashboard itself requires data with the documented
+geolocation schema.
 
 ## Report outline
 
