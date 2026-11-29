@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from io import BytesIO
 
 import folium
@@ -266,6 +267,10 @@ def build_olist_map(
     for row in cluster_points.itertuples(index=False):
         label = int(row.dbscan_label)
         color = "#555555" if label == -1 else palette[label % len(palette)]
+        zip_prefix = escape(str(row.geolocation_zip_code_prefix))
+        city = escape(str(row.city))
+        state = escape(str(row.geolocation_state))
+        role = escape(str(row.dbscan_role))
         folium.CircleMarker(
             [row.latitude, row.longitude],
             radius=2.5,
@@ -274,9 +279,9 @@ def build_olist_map(
             fill_opacity=0.7,
             weight=0,
             popup=(
-                f"ZIP prefix: {row.geolocation_zip_code_prefix}<br>"
-                f"City/State: {row.city}, {row.geolocation_state}<br>"
-                f"DBSCAN: {label} ({row.dbscan_role})<br>"
+                f"ZIP prefix: {zip_prefix}<br>"
+                f"City/State: {city}, {state}<br>"
+                f"DBSCAN: {label} ({role})<br>"
                 f"Source records aggregated: {row.source_records}<br>"
                 f"GMM zone: {row.gmm_label}<br>"
                 f"Max zone probability: {row.max_prob:.2f}"

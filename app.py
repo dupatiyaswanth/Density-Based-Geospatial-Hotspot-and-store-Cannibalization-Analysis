@@ -1,4 +1,4 @@
-"""Streamlit dashboard for the Olist Brazil geolocation analysis."""
+"""Streamlit dashboard for geospatial hotspot and store-overlap workflows."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 
 from src.olist import analyze_olist_csv_bytes, build_olist_map
 
@@ -15,10 +14,21 @@ ROOT = Path(__file__).resolve().parent
 DEFAULT_DATA = ROOT / "data" / "olist_geolocation_dataset.csv"
 
 st.set_page_config(
-    page_title="Olist Brazil Geospatial Hotspots",
-    page_icon="🇧🇷",
+    page_title="Geospatial Hotspot & Cannibalization Analysis",
+    page_icon="📍",
     layout="wide",
 )
+
+workflow = st.sidebar.radio(
+    "Analysis workflow",
+    ["India store cannibalization demo", "Brazil geospatial hotspots (Olist)"],
+)
+
+if workflow == "India store cannibalization demo":
+    from src.india_dashboard import render_india_dashboard
+
+    render_india_dashboard()
+    st.stop()
 
 
 @st.cache_data(show_spinner=False)
@@ -33,7 +43,7 @@ def analyze_uploaded_file(
     return analyze_olist_csv_bytes(csv_bytes, eps_km=eps_km, min_samples=min_samples)
 
 
-st.title("🇧🇷 Olist Brazil Geospatial Hotspots")
+st.title("🇧🇷 Brazil Geospatial Hotspots")
 st.caption("Brazilian postal-location density · Haversine DBSCAN · 3D Earth-centered GMM")
 st.info(
     "This dashboard analyzes the Olist geolocation reference table. Its rows describe "
@@ -113,7 +123,11 @@ if view == "Brazil map":
         "ZIP-prefix heat density, DBSCAN ZIP points, and GMM zone centers are separate "
         "toggleable layers. The map samples dense point layers for browser performance."
     )
-    components.html(build_olist_map(locations, zone_summary), height=720, scrolling=True)
+    st.iframe(
+        build_olist_map(locations, zone_summary),
+        height=720,
+        alt="Interactive map of Brazilian Olist postal locations and GMM zones",
+    )
 
 elif view == "DBSCAN results":
     left, right = st.columns(2)
@@ -124,7 +138,7 @@ elif view == "DBSCAN results":
     with right:
         st.subheader("DBSCAN clusters by represented source rows")
         st.bar_chart(cluster_summary.set_index("dbscan_label")[["source_records"]])
-    st.dataframe(cluster_summary, use_container_width=True, hide_index=True)
+    st.dataframe(cluster_summary, width="stretch", hide_index=True)
     st.caption(
         f"DBSCAN uses Haversine distance with eps={eps_km:.1f} km and "
         f"min_samples={min_samples}. Duplicate rows are aggregated by ZIP prefix/state "
@@ -137,14 +151,14 @@ elif view == "GMM soft zones":
         "GMM is fitted to deduplicated postal centroids represented in global "
         "Earth-centered XYZ kilometers, avoiding one city-specific UTM zone for Brazil."
     )
-    st.dataframe(model_selection, use_container_width=True, hide_index=True)
+    st.dataframe(model_selection, width="stretch", hide_index=True)
     st.subheader("Posterior zone summary")
-    st.dataframe(zone_summary, use_container_width=True, hide_index=True)
+    st.dataframe(zone_summary, width="stretch", hide_index=True)
     st.metric("Ambiguous ZIP-prefix locations", f"{summary['ambiguous_zip_pct']:.2f}%")
 
 else:
     st.subheader("Aggregated Olist locations")
-    st.dataframe(locations.head(1000), use_container_width=True, hide_index=True)
+    st.dataframe(locations.head(1000), width="stretch", hide_index=True)
     st.download_button(
         "Download analyzed ZIP-prefix locations",
         data=locations.to_csv(index=False).encode("utf-8"),

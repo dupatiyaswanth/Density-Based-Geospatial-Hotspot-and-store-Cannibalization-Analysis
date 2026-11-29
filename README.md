@@ -1,16 +1,16 @@
-# Geospatial Hotspot Analysis
+# Geospatial Hotspot & Store Cannibalization Analysis
 
-The active Streamlit dashboard analyzes the Olist Brazilian e-commerce geolocation
-reference data. It aggregates postal-prefix coordinates, finds dense locations with
-Haversine DBSCAN, and summarizes probabilistic geographic zones with a Gaussian
-Mixture Model (GMM).
+The Streamlit dashboard offers two separate workflows:
 
-The repository also contains a Jupyter notebook and generated analysis artifacts for
-the Olist geolocation workflow and earlier synthetic India examples.
+- **India store-overlap demo:** multi-city order hotspots, store service areas,
+  potential demand overlap, fringe orders, and GMM zones. Bundled data is synthetic;
+  results are not evidence about real stores or revenue.
+- **Brazil Olist hotspots:** postal-location density using Haversine DBSCAN and
+  geographic zones using a Gaussian Mixture Model (GMM).
 
-> **Scope:** Olist's geolocation file contains postal-location records, not store
-> assignments, delivery orders, or revenue. The dashboard therefore does not report
-> store cannibalization, order volume at risk, or revenue at risk.
+Olist's geolocation file contains postal-location records, not store assignments,
+delivery orders, or revenue. The Brazil workflow therefore does not report store
+cannibalization or sales impact.
 
 ## Run the dashboard
 
@@ -36,8 +36,25 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit. The dashboard can upload a CSV directly or
-read `data/olist_geolocation_dataset.csv` when it is available locally.
+Open the local URL printed by Streamlit and choose a workflow from the sidebar.
+
+The India workflow starts with the bundled synthetic files:
+
+- `data/india_orders_synthetic.csv`
+- `data/india_dark_stores_synthetic.csv`
+
+You can optionally upload both an orders CSV and a store locations CSV in the
+dashboard. Orders require `order_id`, `timestamp`, `latitude`, `longitude`,
+`order_value`, `delivery_time_min`, `assigned_store_id`, and `city`. Stores require
+`store_id`, `name`, `city`, `lat`, `lon`, and `service_radius_km`. Include at least
+20 valid orders and one store per city; store IDs must be unique within each city.
+Coordinates must fall inside the supported India bounds. An optional `state` column
+is used in city summaries. The order-value currency is kept as supplied by the
+uploaded data. Order IDs must be unique, timestamps valid, and each assigned store
+must exist in the uploaded store file.
+
+The Olist workflow can upload its dataset or read
+`data/olist_geolocation_dataset.csv` when it is available locally.
 
 Upload `olist_geolocation_dataset.csv` in the dashboard, or place it at
 `data/olist_geolocation_dataset.csv`. The expected columns are:
@@ -54,13 +71,36 @@ and offers interactive DBSCAN settings. Its map has toggleable heat, DBSCAN, and
 GMM zone-center layers using OpenStreetMap tiles. Uploaded data is processed in
 memory; it is not saved by the dashboard.
 
-The raw dataset is excluded from Git. The current run used a public Git-LFS
+The raw Olist dataset is excluded from Git. The current run used a public Git-LFS
 mirror of Olist's Kaggle v2 geolocation CSV
 ([mirror](https://github.com/cognitrilha/datasets/tree/main/olist_dataset));
 the canonical dataset page lists it under the CC BY-NC-SA 4.0 license. Retain
 Olist/Kaggle attribution and follow that license for any redistribution.
 
-## Analysis method
+## Analysis methods
+
+### Store-overlap demo
+
+- The bundled synthetic example intentionally includes shared service-area demand
+  so the store-pair ranking demonstrates non-zero overlap. Uploaded data is
+  analyzed as supplied.
+- **City-local analysis:** DBSCAN uses Haversine distance; GMM identifies soft
+  demand zones independently for each city.
+- **Store pair ranking:** counts orders whose coordinates fall inside both stores'
+  configured service-radius circles and sums their order value. This is a geometric
+  overlap indicator—not a causal estimate of lost sales or store-closure impact.
+  The displayed 0–1 index is a heuristic combining 65% shared-order share (relative
+  to the smaller assigned-store order count) and 35% physical circle overlap.
+- **Fringe orders:** identifies DBSCAN noise points farther from the nearest store
+  than the selected threshold. These are candidates for review, not confirmed
+  unserviceable demand.
+- **Map and downloads:** provides a multi-city map, enriched order CSV, overlap
+  ranking, and city summary.
+
+Straight-line service circles do not represent road-network travel times. Use real,
+quality-checked order and store data before making operational decisions.
+
+### Olist geospatial workflow
 
 - **DBSCAN:** Haversine distance in kilometers to discover dense postal zones and
   flag sparse locations as noise.
@@ -106,6 +146,8 @@ download the source dataset from Kaggle and place the geolocation CSV at
 ```text
 app.py                    # Streamlit dashboard
 data/
+  india_orders_synthetic.csv
+  india_dark_stores_synthetic.csv
   olist_geolocation_dataset.csv   # provide locally; not bundled
 notebooks/
   olist_geospatial_hotspots.ipynb  # active Olist analysis
@@ -113,11 +155,13 @@ notebooks/
 src/
   data.py
   dbscan_utils.py
+  india_dashboard.py
   india.py
   metrics.py
   olist.py
   viz.py
 tests/
+  test_india_cannibalization.py
   test_olist.py
 .github/
   workflows/
@@ -130,9 +174,9 @@ requirements.txt
 ```
 
 Run `notebooks/olist_geospatial_hotspots.ipynb` top-to-bottom for the narrated
-Olist analysis. `geospatial_hotspot_cannibalization.ipynb` and the synthetic India
-example are retained as earlier project materials. The Olist app does not silently
-substitute synthetic Indian data when its CSV is missing.
+Olist analysis. `geospatial_hotspot_cannibalization.ipynb` contains the earlier
+Bengaluru synthetic analysis. The Olist workflow never substitutes Indian demo data
+when its CSV is missing.
 
 ## Validation and testing
 
@@ -144,9 +188,9 @@ python -m pip check
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-The unit tests cover the Olist CSV schema and core DBSCAN/GMM pipeline on a small
-synthetic frame. GitHub Actions runs the same validation on Windows for pushes and
-pull requests.
+The unit tests cover store-pair overlap metrics, Olist CSV schema validation, and
+the Olist DBSCAN/GMM pipeline on a small synthetic frame. GitHub Actions runs the
+same validation on Windows for pushes and pull requests.
 
 Optionally start the dashboard for an interactive smoke test:
 

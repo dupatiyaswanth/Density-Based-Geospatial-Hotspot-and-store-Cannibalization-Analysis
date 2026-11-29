@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from src.olist import analyze_olist_geolocation, load_olist_csv
+from src.olist import analyze_olist_geolocation, build_olist_map, load_olist_csv
 
 
 class OlistLoaderTests(unittest.TestCase):
@@ -70,6 +70,37 @@ class OlistAnalysisTests(unittest.TestCase):
         self.assertFalse(cluster_summary.empty)
         self.assertFalse(zone_summary.empty)
         self.assertFalse(model_selection.empty)
+
+    def test_map_escapes_uploaded_city_and_state_html(self) -> None:
+        locations = pd.DataFrame(
+            {
+                "latitude": [-23.5505],
+                "longitude": [-46.6333],
+                "source_records": [1],
+                "geolocation_zip_code_prefix": ["01001"],
+                "city": ["<script>alert(1)</script>"],
+                "geolocation_state": ["SP"],
+                "dbscan_label": [-1],
+                "dbscan_role": ["noise"],
+                "gmm_label": [0],
+                "max_prob": [1.0],
+            }
+        )
+        zones = pd.DataFrame(
+            {
+                "zone_id": [0],
+                "zip_prefixes": [1],
+                "source_records": [1],
+                "mean_probability": [1.0],
+                "centroid_lat": [-23.5505],
+                "centroid_lon": [-46.6333],
+            }
+        )
+
+        map_html = build_olist_map(locations, zones)
+
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", map_html)
+        self.assertNotIn("<script>alert(1)</script>", map_html)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
 import folium
@@ -29,12 +30,12 @@ INDIAN_METROS: dict[str, dict[str, float | str]] = {
 
 _NEIGHBORHOOD_OFFSETS_KM = np.array(
     [
-        [-8.0, -5.0],
-        [-8.0, 4.5],
-        [0.0, -8.5],
-        [8.0, -4.5],
-        [8.0, 4.5],
-        [0.0, 8.5],
+        [-3.0, 0.0],
+        [3.0, 0.0],
+        [0.0, -3.0],
+        [0.0, 3.0],
+        [-6.0, 0.0],
+        [0.0, 6.0],
     ],
     dtype=float,
 )
@@ -71,7 +72,7 @@ def generate_india_synthetic_data(
     noise_fraction: float = 0.065,
     random_state: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Generate synthetic quick-commerce orders and stores for ten Indian metros.
+    """Generate synthetic quick-commerce orders and stores for eleven Indian metros.
 
     The demand is synthetic and intended for a multi-city visualization demo,
     not as a substitute for observed Indian order or store data.
@@ -127,7 +128,15 @@ def generate_india_synthetic_data(
         xy_km, values = xy_km[permutation], values[permutation]
         latitudes, longitudes = _local_km_to_latlon(xy_km, center_lat, center_lon)
 
-        store_xy = means[[0, 1, 3, 4]]
+        store_xy = np.array(
+            [
+                [-3.0, -3.0],
+                [-3.0, 3.0],
+                [3.0, -3.0],
+                [3.0, 3.0],
+            ],
+            dtype=float,
+        ) @ rotation.T
         store_lats, store_lons = _local_km_to_latlon(store_xy, center_lat, center_lon)
         stores = pd.DataFrame(
             {
@@ -137,7 +146,7 @@ def generate_india_synthetic_data(
                 "state": str(center["state"]),
                 "lat": store_lats,
                 "lon": store_lons,
-                "service_radius_km": 3.2,
+                "service_radius_km": 4.5,
             }
         )
         store_frames.append(stores)
@@ -194,15 +203,92 @@ def analyze_india_orders(
     random_state: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Run DBSCAN and GMM independently per city using city-local UTM coordinates."""
+    order_required = {
+        "order_id",
+        "timestamp",
+        "latitude",
+        "longitude",
+        "order_value",
+        "delivery_time_min",
+        "assigned_store_id",
+        "city",
+    }
+    store_required = {
+        "store_id",
+        "name",
+        "city",
+        "lat",
+        "lon",
+        "service_radius_km",
+    }
+    missing_orders = order_required - set(orders_df.columns)
+    missing_stores = store_required - set(stores_df.columns)
+    if missing_orders:
+        raise ValueError(f"Orders data is missing required columns: {sorted(missing_orders)}")
+    if missing_stores:
+        raise ValueError(f"Store data is missing required columns: {sorted(missing_stores)}")
+    if eps_km <= 0 or min_samples < 1 or fringe_distance_km < 0:
+        raise ValueError("eps_km and min_samples must be positive; fringe distance cannot be negative.")
+    orders_df = orders_df.copy()
+    stores_df = stores_df.copy()
+    orders_df["city"] = orders_df["city"].fillna("").astype(str).str.strip()
+    stores_df["city"] = stores_df["city"].fillna("").astype(str).str.strip()
+    if orders_df["city"].eq("").any() or stores_df["city"].eq("").any():
+        raise ValueError("Orders and stores must have a non-empty city value.")
+    if orders_df["order_id"].isna().any() or orders_df["order_id"].astype(str).str.strip().eq("").any():
+        raise ValueError("Orders must have a non-empty order_id.")
+    if orders_df["order_id"].duplicated().any():
+        raise ValueError("Orders data must not contain duplicate order_id values.")
+    orders_df["timestamp"] = pd.to_datetime(orders_df["timestamp"], errors="coerce")
+    if orders_df["timestamp"].isna().any():
+        raise ValueError("Orders contain missing or invalid timestamps.")
+    orders_df["assigned_store_id"] = orders_df["assigned_store_id"].fillna("").astype(str).str.strip()
+    stores_df["store_id"] = stores_df["store_id"].fillna("").astype(str).str.strip()
+    if stores_df["store_id"].eq("").any():
+        raise ValueError("Stores must have a non-empty store_id.")
+
     enriched_frames: list[pd.DataFrame] = []
     city_rows: list[dict[str, object]] = []
     zone_rows: list[dict[str, object]] = []
 
-    for city_index, city in enumerate(INDIAN_METROS):
+    cities = sorted(orders_df["city"].dropna().astype(str).unique())
+    if not cities:
+        raise ValueError("Orders data must contain at least one city.")
+
+    for city_index, city in enumerate(cities):
         city_df = orders_df.loc[orders_df["city"] == city].copy().reset_index(drop=True)
         city_stores = stores_df.loc[stores_df["city"] == city].reset_index(drop=True)
         if len(city_df) < 20 or city_stores.empty:
             raise ValueError(f"{city} needs at least 20 orders and one store.")
+
+        for column in ("latitude", "longitude", "order_value", "delivery_time_min"):
+            city_df[column] = pd.to_numeric(city_df[column], errors="coerce")
+        for column in ("lat", "lon", "service_radius_km"):
+            city_stores[column] = pd.to_numeric(city_stores[column], errors="coerce")
+        if (
+            city_df[["latitude", "longitude", "order_value", "delivery_time_min"]].isna().any().any()
+            or city_stores[["lat", "lon", "service_radius_km"]].isna().any().any()
+        ):
+            raise ValueError(f"{city} contains missing or non-numeric coordinates or metrics.")
+        if not np.isfinite(
+            city_df[["latitude", "longitude", "order_value", "delivery_time_min"]].to_numpy(dtype=float)
+        ).all():
+            raise ValueError(f"{city} contains non-finite coordinates or metrics.")
+        if (city_df[["order_value", "delivery_time_min"]] <= 0).any().any():
+            raise ValueError(f"{city} order values and delivery times must be positive.")
+        if not city_df["latitude"].between(6, 38).all() or not city_df["longitude"].between(68, 98).all():
+            raise ValueError(f"{city} order coordinates fall outside the supported India bounds.")
+        if not city_stores["lat"].between(6, 38).all() or not city_stores["lon"].between(68, 98).all():
+            raise ValueError(f"{city} store coordinates fall outside the supported India bounds.")
+        if (city_stores["service_radius_km"] <= 0).any():
+            raise ValueError(f"{city} store service radii must be positive.")
+        if city_stores["store_id"].duplicated().any():
+            raise ValueError(f"{city} store IDs must be unique.")
+        if city_df["assigned_store_id"].eq("").any():
+            raise ValueError(f"{city} orders must have an assigned_store_id.")
+        unknown_store_ids = set(city_df["assigned_store_id"]) - set(city_stores["store_id"])
+        if unknown_store_ids:
+            raise ValueError(f"{city} orders reference unknown stores: {sorted(unknown_store_ids)}")
 
         epsg = _utm_epsg_for_longitude(float(city_df["longitude"].mean()))
         xy_km, _ = project_to_utm_km(
@@ -235,6 +321,8 @@ def analyze_india_orders(
         city_df["is_fringe"] = (labels == -1) & (nearest_distances > fringe_distance_km)
 
         non_noise = labels != -1
+        if int(non_noise.sum()) < 2:
+            raise ValueError(f"{city} needs at least two non-noise orders to fit GMM zones.")
         component_count = min(6, max(2, int(non_noise.sum() // 100)))
         features = city_df[["x_km", "y_km"]].to_numpy()
         gmm = GaussianMixture(
@@ -261,7 +349,11 @@ def analyze_india_orders(
         city_rows.append(
             {
                 "city": city,
-                "state": str(INDIAN_METROS[city]["state"]),
+                "state": (
+                    str(city_df["state"].dropna().iloc[0])
+                    if "state" in city_df and city_df["state"].notna().any()
+                    else ""
+                ),
                 "order_count": int(len(city_df)),
                 "dbscan_clusters": int(len(set(labels) - {-1})),
                 "noise_orders": n_noise,
@@ -297,6 +389,130 @@ def analyze_india_orders(
     return enriched_df, city_summary, zone_summary
 
 
+def analyze_store_cannibalization(
+    orders_df: pd.DataFrame,
+    stores_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Rank same-city store pairs by observed demand inside both service radii.
+
+    Revenue is the gross order value inside the shared circles, not a causal
+    estimate of revenue that would be lost if either store closed.
+    """
+    order_required = {"city", "latitude", "longitude", "order_value"}
+    store_required = {
+        "store_id",
+        "name",
+        "city",
+        "lat",
+        "lon",
+        "service_radius_km",
+    }
+    missing_orders = order_required - set(orders_df.columns)
+    missing_stores = store_required - set(stores_df.columns)
+    if missing_orders:
+        raise ValueError(f"Orders data is missing required columns: {sorted(missing_orders)}")
+    if missing_stores:
+        raise ValueError(f"Store data is missing required columns: {sorted(missing_stores)}")
+    orders_df = orders_df.copy()
+    stores_df = stores_df.copy()
+    orders_df["city"] = orders_df["city"].fillna("").astype(str).str.strip()
+    stores_df["city"] = stores_df["city"].fillna("").astype(str).str.strip()
+    if orders_df["city"].eq("").any() or stores_df["city"].eq("").any():
+        raise ValueError("Orders and stores must have a non-empty city value.")
+
+    pair_rows: list[dict[str, object]] = []
+    for city in sorted(set(orders_df["city"].dropna()) & set(stores_df["city"].dropna())):
+        city_orders = orders_df.loc[orders_df["city"] == city].copy()
+        city_stores = stores_df.loc[stores_df["city"] == city].reset_index(drop=True)
+        if len(city_stores) < 2 or city_orders.empty:
+            continue
+        order_coordinates = city_orders[["latitude", "longitude"]].to_numpy(dtype=float)
+        store_coordinates = city_stores[["lat", "lon"]].to_numpy(dtype=float)
+        distances = haversine_distance_km(order_coordinates, store_coordinates)
+        radii = city_stores["service_radius_km"].to_numpy(dtype=float)
+        order_values = pd.to_numeric(city_orders["order_value"], errors="coerce").to_numpy(dtype=float)
+        if not np.isfinite(order_coordinates).all() or not np.isfinite(store_coordinates).all():
+            raise ValueError(f"{city} contains invalid coordinates.")
+        if not np.isfinite(order_values).all() or (order_values < 0).any():
+            raise ValueError(f"{city} order values must be finite and non-negative.")
+        if not np.isfinite(radii).all() or (radii <= 0).any():
+            raise ValueError(f"{city} store service radii must be finite and positive.")
+
+        assigned_counts = (
+            city_orders["assigned_store_id"].value_counts()
+            if "assigned_store_id" in city_orders
+            else pd.Series(dtype=int)
+        )
+        for i in range(len(city_stores)):
+            for j in range(i + 1, len(city_stores)):
+                store_a = city_stores.iloc[i]
+                store_b = city_stores.iloc[j]
+                shared = (
+                    (distances[:, i] <= radii[i])
+                    & (distances[:, j] <= radii[j])
+                )
+                shared_count = int(shared.sum())
+                shared_revenue = float(order_values[shared].sum())
+                assigned_a = max(int(assigned_counts.get(store_a["store_id"], 0)), 1)
+                assigned_b = max(int(assigned_counts.get(store_b["store_id"], 0)), 1)
+                overlap_share = min(100.0, shared_count / min(assigned_a, assigned_b) * 100.0)
+                store_distance = float(
+                    haversine_distance_km(
+                        store_coordinates[[i]],
+                        store_coordinates[[j]],
+                    )[0, 0]
+                )
+                radius_sum = float(radii[i] + radii[j])
+                radius_overlap = max(0.0, min(1.0, (radius_sum - store_distance) / radius_sum))
+                volume_ratio = min(1.0, shared_count / min(assigned_a, assigned_b))
+                cannibalization_index = 0.65 * volume_ratio + 0.35 * radius_overlap
+                if cannibalization_index >= 0.45:
+                    recommendation = "High overlap — review siting and catchments"
+                elif cannibalization_index >= 0.20:
+                    recommendation = "Moderate overlap — review radius and allocation"
+                else:
+                    recommendation = "Low overlap — catchments are mostly distinct"
+
+                pair_rows.append(
+                    {
+                        "city": city,
+                        "store_a": store_a["store_id"],
+                        "store_a_name": store_a["name"],
+                        "store_b": store_b["store_id"],
+                        "store_b_name": store_b["name"],
+                        "inter_store_dist_km": round(store_distance, 3),
+                        "orders_in_both_radii": shared_count,
+                        "overlap_order_share_pct": round(overlap_share, 2),
+                        "gross_revenue_in_overlap": round(shared_revenue, 2),
+                        "radius_overlap_pct": round(radius_overlap * 100.0, 2),
+                        "cannibalization_index": round(cannibalization_index, 4),
+                        "recommendation": recommendation,
+                    }
+                )
+
+    if not pair_rows:
+        return pd.DataFrame(
+            columns=[
+                "city",
+                "store_a",
+                "store_a_name",
+                "store_b",
+                "store_b_name",
+                "inter_store_dist_km",
+                "orders_in_both_radii",
+                "overlap_order_share_pct",
+                "gross_revenue_in_overlap",
+                "radius_overlap_pct",
+                "cannibalization_index",
+                "recommendation",
+            ]
+        )
+    return pd.DataFrame(pair_rows).sort_values(
+        ["cannibalization_index", "orders_in_both_radii"],
+        ascending=False,
+    ).reset_index(drop=True)
+
+
 def build_india_hotspot_map(
     orders_df: pd.DataFrame,
     stores_df: pd.DataFrame,
@@ -306,6 +522,12 @@ def build_india_hotspot_map(
     random_state: int = 42,
 ) -> Path:
     """Build a national Folium overview with metro heat, hotspots, and stores."""
+    orders_df = orders_df.copy()
+    stores_df = stores_df.copy()
+    city_summary = city_summary.copy()
+    zone_summary = zone_summary.copy()
+    for frame in (orders_df, stores_df, city_summary, zone_summary):
+        frame["city"] = frame["city"].fillna("").astype(str).str.strip()
     output = Path(out_html)
     output.parent.mkdir(parents=True, exist_ok=True)
     map_view = folium.Map(location=[22.8, 79.0], zoom_start=4, tiles=None)
@@ -327,19 +549,23 @@ def build_india_hotspot_map(
 
     metro_group = folium.FeatureGroup(name="Metro order volumes", show=True)
     for row in city_summary.to_dict("records"):
-        metro = INDIAN_METROS[row["city"]]
+        city_orders = orders_df.loc[orders_df["city"] == row["city"]]
+        center_lat = float(city_orders["latitude"].mean())
+        center_lon = float(city_orders["longitude"].mean())
+        city_label = escape(str(row["city"]))
+        state_label = escape(str(row["state"])) if pd.notna(row["state"]) else ""
         radius = float(np.clip(8 + np.sqrt(row["order_count"]) / 3.0, 10, 28))
         folium.CircleMarker(
-            location=[float(metro["lat"]), float(metro["lon"])],
+            location=[center_lat, center_lon],
             radius=radius,
             color="#0072B2",
             fill=True,
             fill_color="#56B4E9",
             fill_opacity=0.65,
-            tooltip=f"{row['city']}, {row['state']}: {row['order_count']:,} synthetic orders",
+            tooltip=f"{city_label}, {state_label}: {row['order_count']:,} orders",
             popup=(
-                f"<b>{row['city']}, {row['state']}</b><br>"
-                f"Synthetic orders: {row['order_count']:,}<br>"
+                f"<b>{city_label}, {state_label}</b><br>"
+                f"Orders: {row['order_count']:,}<br>"
                 f"DBSCAN clusters: {row['dbscan_clusters']}<br>"
                 f"Noise: {row['noise_pct']:.2f}%<br>"
                 f"Fringe: {row['fringe_orders']:,} ({row['fringe_pct']:.2f}%)<br>"
@@ -349,8 +575,9 @@ def build_india_hotspot_map(
     metro_group.add_to(map_view)
 
     palette = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"]
-    for city in INDIAN_METROS:
-        zone_group = folium.FeatureGroup(name=f"{city} GMM hotspots", show=False)
+    for city in sorted(stores_df["city"].dropna().unique()):
+        city_label = escape(str(city))
+        zone_group = folium.FeatureGroup(name=f"{city_label} GMM hotspots", show=False)
         city_zones = zone_summary.loc[zone_summary["city"] == city]
         for row in city_zones.to_dict("records"):
             folium.CircleMarker(
@@ -359,21 +586,25 @@ def build_india_hotspot_map(
                 color=palette[int(row["zone_id"]) % len(palette)],
                 fill=True,
                 fill_opacity=0.80,
-                tooltip=f"{city} zone {row['zone_id']}: {row['orders']:,} orders",
+                tooltip=f"{city_label} zone {row['zone_id']}: {row['orders']:,} orders",
                 popup=(
-                    f"<b>{city} — GMM Zone {row['zone_id']}</b><br>"
+                    f"<b>{city_label} — GMM Zone {row['zone_id']}</b><br>"
                     f"Orders: {row['orders']:,}<br>"
                     f"Mean assigned probability: {row['mean_probability']:.3f}"
                 ),
             ).add_to(zone_group)
         city_stores = stores_df.loc[stores_df["city"] == city]
         for store in city_stores.to_dict("records"):
+            store_id = escape(str(store["store_id"]))
+            store_name = escape(str(store["name"]))
+            state = store.get("state", "")
+            store_state = f", {escape(str(state))}" if pd.notna(state) and state else ""
             folium.Marker(
                 location=[store["lat"], store["lon"]],
-                tooltip=f"{store['store_id']} — {store['name']}",
+                tooltip=f"{store_id} — {store_name}",
                 popup=(
-                    f"<b>{store['store_id']}: {store['name']}</b><br>"
-                    f"{city}, {store['state']}<br>"
+                    f"<b>{store_id}: {store_name}</b><br>"
+                    f"{city_label}{store_state}<br>"
                     f"Service radius: {store['service_radius_km']} km"
                 ),
                 icon=folium.Icon(color="orange", icon="shopping-cart", prefix="fa"),
